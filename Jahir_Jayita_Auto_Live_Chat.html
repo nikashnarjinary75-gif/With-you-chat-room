@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>JAHIR 🧿 JAYITA — Forever Live Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0714;
+    --panel: #150e24;
+    --me: linear-gradient(135deg, #c9184a, #800f2f);
+    --her: #221738;
+    --gold: #f6d365;
+    --rose: #ff5e8e;
+    --text: #f8f5fc;
+    --muted: #b5a8c9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    overflow: hidden;
+  }
+
+  /* Simple 1-Tap Identity Modal (No Firebase, No Setup!) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 4, 14, 0.94);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .overlay.hidden { display: none; }
+  .setup-card {
+    background: #171026;
+    border: 1px solid rgba(246, 211, 101, 0.4);
+    border-radius: 26px;
+    padding: 30px 22px;
+    max-width: 390px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+  }
+  .setup-card h2 {
+    font-family: 'Cinzel Decorative', serif;
+    color: var(--gold);
+    font-size: 24px;
+    margin-bottom: 8px;
+  }
+  .setup-card p { font-size: 13px; color: var(--muted); margin-bottom: 22px; line-height: 1.5; }
+  .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .role-btn {
+    background: #23183a;
+    border: 2px solid rgba(246, 211, 101, 0.25);
+    border-radius: 18px;
+    padding: 20px 10px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .role-btn:hover, .role-btn:active {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(255,94,142,0.28), rgba(246,211,101,0.22));
+    transform: scale(1.03);
+  }
+
+  /* Main Chat App Layout */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    background: radial-gradient(circle at 50% 0%, #22123c 0%, #0b0714 70%);
+    border-left: 1px solid rgba(255,255,255,0.06);
+    border-right: 1px solid rgba(255,255,255,0.06);
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: rgba(21, 14, 36, 0.94);
+    border-bottom: 1px solid rgba(246, 211, 101, 0.2);
+    backdrop-filter: blur(10px);
+    z-index: 10;
+  }
+  .pair-info { display: flex; align-items: center; gap: 10px; }
+  .avatar-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ff4d79, #f6d365);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: #190711;
+    font-size: 16px;
+  }
+  .pair-title { font-family: 'Cinzel Decorative', serif; font-size: 15px; color: var(--gold); letter-spacing: 1px; }
+  .status-line { font-size: 11px; color: #7ef29d; display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+  .icon-pill {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  /* Messages Feed */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scroll-behavior: smooth;
+  }
+  .msg-row {
+    display: flex;
+    flex-direction: column;
+    max-width: 80%;
+    position: relative;
+    transition: transform 0.15s ease-out;
+    touch-action: pan-y;
+  }
+  .msg-row.mine { align-self: flex-end; align-items: flex-end; }
+  .msg-row.theirs { align-self: flex-start; align-items: flex-start; }
+
+  .swipe-hint {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+  }
+  .msg-row.mine .swipe-hint { left: -28px; }
+  .msg-row.theirs .swipe-hint { right: -28px; }
+
+  .bubble {
+    padding: 10px 14px;
+    border-radius: 18px;
+    font-size: 14.5px;
+    line-height: 1.45;
+    position: relative;
+    word-wrap: break-word;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .msg-row.mine .bubble {
+    background: var(--me);
+    border-bottom-right-radius: 4px;
+    color: #fff;
+  }
+  .msg-row.theirs .bubble {
+    background: var(--her);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-bottom-left-radius: 4px;
+    color: #f8f5fc;
+  }
+  .sender-tag {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--gold);
+    margin-bottom: 3px;
+    letter-spacing: 0.8px;
+  }
+
+  /* Quoted Reply inside Bubble */
+  .quoted-box {
+    background: rgba(0, 0, 0, 0.28);
+    border-left: 3px solid var(--gold);
+    border-radius: 8px;
+    padding: 6px 9px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: #eedbe5;
+  }
+  .quoted-box strong { display: block; color: var(--gold); font-size: 11px; margin-bottom: 2px; }
+
+  .chat-img {
+    max-width: 240px;
+    width: 100%;
+    border-radius: 12px;
+    display: block;
+    margin-top: 4px;
+    cursor: pointer;
+  }
+  .chat-audio {
+    width: 225px;
+    height: 38px;
+    margin-top: 4px;
+    border-radius: 99px;
+  }
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: rgba(255,255,255,0.65);
+    margin-top: 4px;
+    justify-content: flex-end;
+  }
+  .reply-mini-btn {
+    background: none;
+    border: none;
+    color: var(--gold);
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0.85;
+  }
+
+  /* Reply Preview Bar Above Input */
+  .reply-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: #1d1430;
+    border-top: 1px solid rgba(246,211,101,0.3);
+    border-left: 4px solid var(--gold);
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+  .reply-bar.active { display: flex; }
+  .reply-bar-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 85%; }
+  .reply-bar-text span { color: var(--gold); font-weight: 700; display: block; font-size: 11px; }
+
+  /* Emoji Drawer */
+  .emoji-drawer {
+    display: none;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #170f28;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    max-height: 150px;
+    overflow-y: auto;
+  }
+  .emoji-drawer.open { display: flex; }
+  .emoji-item {
+    font-size: 22px;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 8px;
+    transition: transform 0.15s;
+  }
+  .emoji-item:hover { transform: scale(1.25); background: rgba(255,255,255,0.08); }
+
+  /* Bottom Composer */
+  .composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #140d23;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .tool-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,0.09);
+    color: #fff;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .tool-btn.recording {
+    background: #ef4444;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  .msg-input {
+    flex: 1;
+    background: #211638;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 999px;
+    padding: 10px 16px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+  }
+  .send-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #ff4d79, #f6d365);
+    color: #1a0712;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Fullscreen Photo Preview */
+  .img-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 120;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .img-modal.open { display: flex; }
+  .img-modal img { max-width: 100%; max-height: 85vh; border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<!-- Zero-Setup 1-Tap Role Selector -->
+<div class="overlay" id="setupOverlay">
+  <div class="setup-card">
+    <h2>JAHIR 🧿 JAYITA</h2>
+    <p>Tap your name to enter. Everything works automatically — live messages, photos & voice notes stay saved forever (no delete).</p>
+    <div class="role-grid">
+      <button class="role-btn" onclick="chooseAndEnter('JAHIR')">🤴 JAHIR</button>
+      <button class="role-btn" onclick="chooseAndEnter('JAYITA')">👸 JAYITA</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Header -->
+  <div class="topbar">
+    <div class="pair-info">
+      <div class="avatar-badge" id="partnerInitial">J</div>
+      <div>
+        <div class="pair-title" id="chatTitle">JAHIR 🧿 JAYITA</div>
+        <div class="status-line"><span class="status-dot"></span><span id="syncStatus">Live & Permanent Vault Active</span></div>
+      </div>
+    </div>
+    <div>
+      <button class="icon-pill" onclick="switchProfile()">⇄ Switch Name</button>
+    </div>
+  </div>
+
+  <!-- Permanent Messages Area -->
+  <div class="messages" id="messages"></div>
+
+  <!-- Swipe-to-Reply Preview Bar -->
+  <div class="reply-bar" id="replyBar">
+    <div class="reply-bar-text">
+      <span id="replyToName">Replying to JAHIR</span>
+      <div id="replyToPreview">Message preview...</div>
+    </div>
+    <button class="icon-pill" onclick="cancelReply()">✕</button>
+  </div>
+
+  <!-- Emoji Drawer -->
+  <div class="emoji-drawer" id="emojiDrawer"></div>
+
+  <!-- Bottom Input Bar -->
+  <div class="composer">
+    <button class="tool-btn" onclick="toggleEmojis()" title="Emojis">😊</button>
+    <label class="tool-btn" title="Send Photo (Gallery / File Permission)">
+      📷
+      <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="handlePhotoUpload(event)">
+    </label>
+    <button class="tool-btn" id="micBtn" onclick="toggleVoiceRecord()" title="Record Voice Message">🎤</button>
+    <input type="text" class="msg-input" id="msgInput" placeholder="Write a message forever..." onkeydown="if(event.key==='Enter') sendText()">
+    <button class="send-btn" onclick="sendText()">➤</button>
+  </div>
+</div>
+
+<!-- Photo Viewer -->
+<div class="img-modal" id="imgModal" onclick="this.classList.remove('open')">
+  <img id="fullImg" src="" alt="Shared Memory">
+</div>
+
+<script>
+const EMOJIS = ["❤️","💖","🧿","😘","🥰","😍","💋","💕","🥺","😭","😂","🙈","✨","🌹","💍","🤍","🫂","🔥","🍫","🌙","🎶","🫶","💞","💓"];
+const drawer = document.getElementById('emojiDrawer');
+EMOJIS.forEach(em => {
+  const s = document.createElement('span');
+  s.className = 'emoji-item';
+  s.textContent = em;
+  s.onclick = () => {
+    const inp = document.getElementById('msgInput');
+    inp.value += em;
+    inp.focus();
+  };
+  drawer.appendChild(s);
+});
+
+// Automatic Room ID embedded in URL hash so sharing the link keeps both phones in the exact same live room
+if (!window.location.hash || window.location.hash.length < 6) {
+  window.location.hash = 'jj-forever-' + Math.random().toString(36).slice(2, 10);
+}
+const ROOM_TOPIC = 'jahir_jayita_live_' + window.location.hash.replace('#', '').replace(/[^a-zA-Z0-9_-]/g, '');
+const LIVE_BROKER = 'https://ntfy.sh/' + ROOM_TOPIC;
+
+let currentUser = localStorage.getItem('jj_auto_user') || '';
+let replyTarget = null;
+let localMessages = [];
+
+// Permanent IndexedDB Storage (No delete, persists across page refresh, browser close & reopen)
+let idb = null;
+const req = indexedDB.open('JahirJayitaAutoVault_' + ROOM_TOPIC, 1);
+req.onupgradeneeded = e => {
+  const db = e.target.result;
+  if (!db.objectStoreNames.contains('msgs')) {
+    db.createObjectStore('msgs', { keyPath: 'id' });
+  }
+};
+req.onsuccess = e => {
+  idb = e.target.result;
+  loadFromIndexedDB();
+  startAutomaticLiveStream();
+};
+
+function saveToIndexedDB(msg) {
+  if (!idb) return;
+  const tx = idb.transaction('msgs', 'readwrite');
+  tx.objectStore('msgs').put(msg);
+}
+
+function loadFromIndexedDB() {
+  if (!idb) return;
+  const tx = idb.transaction('msgs', 'readonly');
+  const getAll = tx.objectStore('msgs').getAll();
+  getAll.onsuccess = () => {
+    const items = getAll.result || [];
+    items.sort((a, b) => a.ts - b.ts);
+    localMessages = items;
+    renderAll();
+  };
+}
+
+function chooseAndEnter(role) {
+  currentUser = role;
+  localStorage.setItem('jj_auto_user', role);
+  document.getElementById('setupOverlay').classList.add('hidden');
+  updateHeader();
+  renderAll();
+}
+
+function switchProfile() {
+  document.getElementById('setupOverlay').classList.remove('hidden');
+}
+
+function updateHeader() {
+  const partner = currentUser === 'JAHIR' ? 'JAYITA' : 'JAHIR';
+  document.getElementById('chatTitle').textContent = `${currentUser} 🧿 ${partner}`;
+  document.getElementById('partnerInitial').textContent = partner[0];
+}
+
+if (currentUser) {
+  document.getElementById('setupOverlay').classList.add('hidden');
+  updateHeader();
+}
+
+// Automatic Zero-Config Real-Time SSE Sync + History Fetch
+function startAutomaticLiveStream() {
+  // Fetch recent history from live relay on load/refresh
+  fetch(LIVE_BROKER + '/json?poll=1&since=all')
+    .then(r => r.text())
+    .then(txt => {
+      txt.trim().split('\n').forEach(line => {
+        if (!line) return;
+        try {
+          const pkt = JSON.parse(line);
+          if (pkt.message) ingestIncoming(JSON.parse(pkt.message));
+        } catch (e) {}
+      });
+    }).catch(() => {});
+
+  // Real-time live event stream between both phones
+  try {
+    const es = new EventSource(LIVE_BROKER + '/sse');
+    es.onopen = () => {
+      document.getElementById('syncStatus').textContent = 'Live Connected • Forever Saved';
+    };
+    es.onmessage = e => {
+      try {
+        const pkt = JSON.parse(e.data);
+        if (pkt.message) ingestIncoming(JSON.parse(pkt.message));
+      } catch (err) {}
+    };
+    es.onerror = () => {
+      document.getElementById('syncStatus').textContent = 'Saved Locally • Reconnecting Live...';
+    };
+  } catch (e) {}
+}
+
+function ingestIncoming(msg) {
+  if (!msg || !msg.id) return;
+  if (!localMessages.some(m => m.id === msg.id)) {
+    localMessages.push(msg);
+    localMessages.sort((a, b) => a.ts - b.ts);
+    saveToIndexedDB(msg);
+    renderAll();
+  }
+}
+
+function pushMessage(msg) {
+  localMessages.push(msg);
+  saveToIndexedDB(msg);
+  renderAll();
+  // Broadcast live automatically without any login or API setup
+  fetch(LIVE_BROKER, {
+    method: 'POST',
+    body: JSON.stringify(msg)
+  }).catch(() => {});
+}
+
+function sendText() {
+  const inp = document.getElementById('msgInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  const msg = {
+    id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    sender: currentUser || 'JAHIR',
+    type: 'text',
+    text: txt,
+    replyTo: replyTarget,
+    ts: Date.now()
+  };
+  inp.value = '';
+  cancelReply();
+  document.getElementById('emojiDrawer').classList.remove('open');
+  pushMessage(msg);
+}
+
+/* Gallery / File Permission & Photo Send */
+function handlePhotoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const maxW = 680;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const compressed = canvas.toDataURL('image/jpeg', 0.72);
+      const msg = {
+        id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        sender: currentUser || 'JAHIR',
+        type: 'photo',
+        media: compressed,
+        replyTo: replyTarget,
+        ts: Date.now()
+      };
+      cancelReply();
+      pushMessage(msg);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+/* Microphone Permission & Voice Message Recorder */
+let mediaRecorder = null, audioChunks = [], isRecording = false;
+async function toggleVoiceRecord() {
+  const micBtn = document.getElementById('micBtn');
+  if (!isRecording) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      audioChunks = [];
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const msg = {
+            id: 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            sender: currentUser || 'JAHIR',
+            type: 'voice',
+            media: reader.result,
+            replyTo: replyTarget,
+            ts: Date.now()
+          };
+          cancelReply();
+          pushMessage(msg);
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      micBtn.classList.add('recording');
+      micBtn.textContent = '⏹';
+    } catch (err) {
+      alert('Please allow Microphone permission in your browser to send voice notes.');
+    }
+  } else {
+    mediaRecorder.stop();
+    isRecording = false;
+    micBtn.classList.remove('recording');
+    micBtn.textContent = '🎤';
+  }
+}
+
+/* WhatsApp Style Swipe-to-Reply */
+function setReply(msg) {
+  replyTarget = {
+    sender: msg.sender,
+    preview: msg.type === 'text' ? msg.text : (msg.type === 'photo' ? '📷 Photo' : '🎤 Voice Message')
+  };
+  document.getElementById('replyToName').textContent = `Replying to ${replyTarget.sender}`;
+  document.getElementById('replyToPreview').textContent = replyTarget.preview;
+  document.getElementById('replyBar').classList.add('active');
+  document.getElementById('msgInput').focus();
+}
+
+function cancelReply() {
+  replyTarget = null;
+  document.getElementById('replyBar').classList.remove('active');
+}
+
+function toggleEmojis() {
+  document.getElementById('emojiDrawer').classList.toggle('open');
+}
+
+function formatTime(ts) {
+  const d = new Date(ts);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' • ' + d.toLocaleDateString([], { day: '2-digit', month: 'short' });
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function renderAll() {
+  const box = document.getElementById('messages');
+  box.innerHTML = '';
+  if (localMessages.length === 0) {
+    box.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:13px;margin-top:45px;line-height:1.6;">
+      🧿 Welcome to <strong>JAHIR & JAYITA</strong> Forever Live Chat.<br>
+      No Firebase or setup needed — just share this link after hosting!<br>
+      <em>All texts, voice notes & photos stay forever (no delete).<br>Swipe any message sideways to reply like WhatsApp.</em>
+    </div>`;
+    return;
+  }
+
+  localMessages.forEach(msg => {
+    const isMine = msg.sender === currentUser;
+    const row = document.createElement('div');
+    row.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
+
+    let quoteHtml = '';
+    if (msg.replyTo) {
+      quoteHtml = `<div class="quoted-box"><strong>${escapeHtml(msg.replyTo.sender)}</strong>${escapeHtml(msg.replyTo.preview)}</div>`;
+    }
+
+    let bodyHtml = '';
+    if (msg.type === 'text') {
+      bodyHtml = `<div>${escapeHtml(msg.text)}</div>`;
+    } else if (msg.type === 'photo') {
+      bodyHtml = `<img class="chat-img" src="${msg.media}" alt="Photo" onclick="openImgModal('${msg.media}')">`;
+    } else if (msg.type === 'voice') {
+      bodyHtml = `<audio class="chat-audio" controls src="${msg.media}"></audio>`;
+    }
+
+    row.innerHTML = `
+      <span class="swipe-hint">↩️</span>
+      <div class="bubble">
+        <div class="sender-tag">${escapeHtml(msg.sender)}</div>
+        ${quoteHtml}
+        ${bodyHtml}
+        <div class="meta-row">
+          <span>${formatTime(msg.ts)}</span>
+          <button class="reply-mini-btn" title="Reply">↩ Reply</button>
+        </div>
+      </div>
+    `;
+
+    row.querySelector('.reply-mini-btn').onclick = () => setReply(msg);
+
+    let startX = 0, deltaX = 0;
+    row.addEventListener('touchstart', e => {
+      startX = e.touches[0].clientX;
+      deltaX = 0;
+    }, { passive: true });
+    row.addEventListener('touchmove', e => {
+      deltaX = e.touches[0].clientX - startX;
+      if (Math.abs(deltaX) > 10 && Math.abs(deltaX) < 85) {
+        row.style.transform = `translateX(${deltaX * 0.55}px)`;
+        row.querySelector('.swipe-hint').style.opacity = Math.min(1, Math.abs(deltaX) / 55);
+      }
+    }, { passive: true });
+    row.addEventListener('touchend', () => {
+      row.style.transform = 'translateX(0px)';
+      row.querySelector('.swipe-hint').style.opacity = 0;
+      if (Math.abs(deltaX) > 50) setReply(msg);
+    });
+
+    box.appendChild(row);
+  });
+
+  box.scrollTop = box.scrollHeight;
+}
+
+function openImgModal(src) {
+  document.getElementById('fullImg').src = src;
+  document.getElementById('imgModal').classList.add('open');
+}
+</script>
+</body>
+</html>
